@@ -8,7 +8,7 @@ export interface ECGFindings {
 }
 
 export interface CaseReview {
-  status: "draft" | "reviewed" | "approved";
+  status: "draft" | "reviewed" | "approved" | "pending";
   reviewedBy?: string;
   reviewDate?: string;
   notes?: string;
@@ -26,11 +26,12 @@ export interface Provenance {
 
 export interface ECGCase {
   id: string;
+  displayLabel: string;
   version: string;
   difficulty: 1 | 2 | 3 | 4 | 5;
   abcdCategory?: "A" | "B" | "C" | "D";
   tags: string[];
-  imagePath: string;
+  imagePath?: string;
   clinicalContext: string;
   ecgFindings: ECGFindings;
   systematicInterpretation: string;
@@ -47,7 +48,12 @@ export interface ECGCase {
     id: string;
     text: string;
     type: "recognition" | "systematic" | "dangerous" | "prioritization";
-    options?: { text: string; correct: boolean; misconceptionTag?: string }[];
+    options?: {
+      text: string;
+      correct: boolean;
+      misconceptionTag?: string;
+      feedback: string;
+    }[];
     correctAnswerText?: string;
   }[];
 }
