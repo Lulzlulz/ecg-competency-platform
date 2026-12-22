@@ -2,17 +2,19 @@ import { useState } from "react";
 import { ECGCase } from "../types/case";
 import { Response } from "../engine/CompetencyEngine";
 import { saveResponse } from "../storage/progressStore";
+import ECGStrip from "./ECGStrip";
 
 interface Props {
   caseData: ECGCase;
+  attemptId: string;
   onComplete: (responses: Response[]) => void;
 }
 
-export default function CasePlayer({ caseData, onComplete }: Props) {
+export default function CasePlayer({ caseData, attemptId, onComplete }: Props) {
   const [currentQ, setCurrentQ] = useState(0);
   const [responses, setResponses] = useState<Response[]>([]);
   const [showFeedback, setShowFeedback] = useState(false);
-  const [lastCorrect, setLastCorrect] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   const q = caseData.questions[currentQ];
 
@@ -28,16 +30,18 @@ export default function CasePlayer({ caseData, onComplete }: Props) {
       misconceptionTag: option.misconceptionTag,
       type: q.type,
       timestamp: Date.now(),
+      attemptId,
     };
 
     setResponses((prev) => [...prev, resp]);
-    setLastCorrect(option.correct);
+    setSelectedIndex(optionIndex);
     setShowFeedback(true);
     await saveResponse(resp);
   };
 
   const next = () => {
     setShowFeedback(false);
+    setSelectedIndex(null);
     if (currentQ < caseData.questions.length - 1) {
       setCurrentQ((c) => c + 1);
     } else {
@@ -47,17 +51,15 @@ export default function CasePlayer({ caseData, onComplete }: Props) {
 
   if (!q) return <div>No questions in this case.</div>;
 
+  const selected = selectedIndex !== null ? q.options?.[selectedIndex] : undefined;
+
   return (
     <div style={{ maxWidth: 800, margin: "0 auto", padding: 16, fontFamily: "system-ui" }}>
-      <h2>Case: {caseData.id}</h2>
+      <h2>{caseData.displayLabel}</h2>
       <p><strong>Clinical context:</strong> {caseData.clinicalContext}</p>
-      <img
-        src={caseData.imagePath}
-        alt="ECG schematic"
-        style={{ width: "100%", maxHeight: 300, objectFit: "contain", border: "1px solid #ccc", margin: "16px 0" }}
-      />
-      <p style={{ fontSize: 12, color: "#666" }}>
-        Provenance: {caseData.provenance.attribution} | License: {caseData.provenance.license} | Review: {caseData.review.status}
+      <ECGStrip />
+      <p style={{ fontSize: 12, color: "#666", marginTop: 8 }}>
+        Review status: Pending clinician review
       </p>
 
       {!showFeedback ? (
@@ -76,13 +78,9 @@ export default function CasePlayer({ caseData, onComplete }: Props) {
           </div>
         </>
       ) : (
-        <div style={{ background: lastCorrect ? "#e6f4ea" : "#fce8e6", padding: 16, borderRadius: 8 }}>
-          <h3>{lastCorrect ? "Correct" : "Incorrect"}</h3>
-          <p><strong>Explanation:</strong> {caseData.explanation}</p>
-          <p><strong>Clinical significance:</strong> {caseData.clinicalSignificance}</p>
-          {caseData.commonMistakes.length > 0 && (
-            <p><strong>Common mistakes:</strong> {caseData.commonMistakes.join("; ")}</p>
-          )}
+        <div style={{ background: selected?.correct ? "#e6f4ea" : "#fce8e6", padding: 16, borderRadius: 8 }}>
+          <h3>{selected?.correct ? "Correct" : "Incorrect"}</h3>
+          <p>{selected?.feedback}</p>
           <button onClick={next} style={{ marginTop: 12, padding: "8px 16px" }}>
             {currentQ < caseData.questions.length - 1 ? "Next question" : "Finish case"}
           </button>

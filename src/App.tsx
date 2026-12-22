@@ -1,20 +1,34 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import CasePlayer from "./components/CasePlayer";
 import Dashboard from "./components/Dashboard";
 import { approvedCases } from "./data/cases";
-import { scoreCase } from "./engine/CompetencyEngine";
-import { saveScore } from "./storage/progressStore";
-import { Response } from "./engine/CompetencyEngine";
+import { scoreAttempt, Response } from "./engine/CompetencyEngine";
+import { saveAttempt } from "./storage/progressStore";
 
 type View = "player" | "dashboard" | "done";
+
+function newAttemptId() {
+  return `att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
 
 export default function App() {
   const [view, setView] = useState<View>("player");
   const caseData = approvedCases[0];
+  const attemptIdRef = useRef(newAttemptId());
+  const [attemptId, setAttemptId] = useState(attemptIdRef.current);
+  const [playerKey, setPlayerKey] = useState(0);
+
+  const startNewAttempt = () => {
+    const id = newAttemptId();
+    attemptIdRef.current = id;
+    setAttemptId(id);
+    setPlayerKey((k) => k + 1);
+    setView("player");
+  };
 
   const handleComplete = async (responses: Response[]) => {
-    const score = scoreCase(caseData, responses);
-    await saveScore(score);
+    const score = scoreAttempt(caseData, responses, attemptId);
+    await saveAttempt(score);
     setView("done");
   };
 
@@ -32,14 +46,21 @@ export default function App() {
       </header>
 
       <main>
-        {view === "player" && <CasePlayer caseData={caseData} onComplete={handleComplete} />}
+        <div style={{ display: view === "player" ? "block" : "none" }}>
+          <CasePlayer
+            key={playerKey}
+            caseData={caseData}
+            attemptId={attemptId}
+            onComplete={handleComplete}
+          />
+        </div>
         {view === "dashboard" && <Dashboard />}
         {view === "done" && (
           <div style={{ padding: 16, textAlign: "center" }}>
             <h2>Case complete</h2>
-            <p>Progress saved locally.</p>
+            <p>Attempt saved.</p>
             <button onClick={() => setView("dashboard")}>View dashboard</button>
-            <button onClick={() => setView("player")} style={{ marginLeft: 8 }}>Retry case</button>
+            <button onClick={startNewAttempt} style={{ marginLeft: 8 }}>Retry case</button>
           </div>
         )}
       </main>
