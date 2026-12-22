@@ -1,14 +1,14 @@
 import { openDB, DBSchema, IDBPDatabase } from "idb";
-import { Response, CaseScore } from "../engine/CompetencyEngine";
+import { Response, AttemptScore } from "../engine/CompetencyEngine";
 
 interface ProgressDB extends DBSchema {
   responses: {
     key: string;
     value: Response & { id: string };
   };
-  scores: {
+  attempts: {
     key: string;
-    value: CaseScore & { id: string };
+    value: AttemptScore;
   };
 }
 
@@ -16,10 +16,10 @@ let dbPromise: Promise<IDBPDatabase<ProgressDB>> | null = null;
 
 function getDB() {
   if (!dbPromise) {
-    dbPromise = openDB<ProgressDB>("ecg-competency-progress", 1, {
+    dbPromise = openDB<ProgressDB>("ecg-competency-progress-v2", 1, {
       upgrade(db) {
         db.createObjectStore("responses", { keyPath: "id" });
-        db.createObjectStore("scores", { keyPath: "id" });
+        db.createObjectStore("attempts", { keyPath: "id" });
       },
     });
   }
@@ -28,23 +28,22 @@ function getDB() {
 
 export async function saveResponse(response: Response) {
   const db = await getDB();
-  const id = `${response.caseId}-${response.questionId}-${response.timestamp}`;
+  const id = `${response.attemptId}-${response.questionId}-${response.timestamp}`;
   await db.put("responses", { ...response, id });
 }
 
-export async function saveScore(score: CaseScore) {
+export async function saveAttempt(score: AttemptScore) {
   const db = await getDB();
-  await db.put("scores", { ...score, id: score.caseId });
+  await db.put("attempts", score);
 }
 
-export async function getAllScores(): Promise<CaseScore[]> {
+export async function getAttemptsForCase(caseId: string): Promise<AttemptScore[]> {
   const db = await getDB();
-  const all = await db.getAll("scores");
-  return all.map(({ id, ...rest }) => rest);
+  const all = await db.getAll("attempts");
+  return all.filter((a) => a.caseId === caseId);
 }
 
-export async function getResponsesForCase(caseId: string): Promise<Response[]> {
+export async function getAllAttempts(): Promise<AttemptScore[]> {
   const db = await getDB();
-  const all = await db.getAll("responses");
-  return all.filter((r) => r.caseId === caseId).map(({ id, ...rest }) => rest);
+  return db.getAll("attempts");
 }

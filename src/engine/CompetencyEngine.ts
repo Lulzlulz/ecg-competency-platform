@@ -1,19 +1,5 @@
 import { ECGCase } from "../types/case";
 
-export interface ScoringWeights {
-  recognition: number;
-  systematic: number;
-  dangerous: number;
-  prioritization: number;
-}
-
-export const DEFAULT_WEIGHTS: ScoringWeights = {
-  recognition: 0.4,
-  systematic: 0.25,
-  dangerous: 0.25,
-  prioritization: 0.1,
-};
-
 export interface Response {
   caseId: string;
   questionId: string;
@@ -22,63 +8,56 @@ export interface Response {
   misconceptionTag?: string;
   type: "recognition" | "systematic" | "dangerous" | "prioritization";
   timestamp: number;
+  attemptId: string;
 }
 
-export interface CaseScore {
+export interface AttemptScore {
+  id: string;
   caseId: string;
+  attemptId: string;
   total: number;
-  byDimension: Record<string, number>;
+  correctCount: number;
+  totalQuestions: number;
   misconceptions: string[];
+  completedAt: number;
 }
 
-export function scoreCase(
+export function scoreAttempt(
   caseData: ECGCase,
   responses: Response[],
-  weights: ScoringWeights = DEFAULT_WEIGHTS
-): CaseScore {
-  const byDimension: Record<string, number> = {
-    recognition: 0,
-    systematic: 0,
-    dangerous: 0,
-    prioritization: 0,
-  };
-  const misconceptions: string[] = [];
+  attemptId: string
+): AttemptScore {
+  const forAttempt = responses.filter(
+    (r) => r.caseId === caseData.id && r.attemptId === attemptId
+  );
 
-  const relevant = responses.filter((r) => r.caseId === caseData.id);
+  const totalQuestions = caseData.questions.length;
+  const correctCount = forAttempt.filter((r) => r.isCorrect).length;
+  const total = totalQuestions === 0 ? 0 : correctCount / totalQuestions;
 
-  for (const resp of relevant) {
-    const dim = resp.type;
-    if (byDimension[dim] !== undefined) {
-      byDimension[dim] += resp.isCorrect ? 1 : 0;
-    }
-    if (resp.misconceptionTag) {
-      misconceptions.push(resp.misconceptionTag);
-    }
-  }
-
-  const dims = Object.keys(byDimension);
-  const normalized: Record<string, number> = {};
-  for (const d of dims) {
-    const count = relevant.filter((r) => r.type === d).length || 1;
-    normalized[d] = byDimension[d] / count;
-  }
-
-  const total =
-    normalized.recognition * weights.recognition +
-    normalized.systematic * weights.systematic +
-    normalized.dangerous * weights.dangerous +
-    normalized.prioritization * weights.prioritization;
+  const misconceptions = [
+    ...new Set(forAttempt.filter((r) => r.misconceptionTag).map((r) => r.misconceptionTag as string)),
+  ];
 
   return {
+    id: attemptId,
     caseId: caseData.id,
-    total: Math.round(total * 100) / 100,
-    byDimension: normalized,
-    misconceptions: [...new Set(misconceptions)],
+    attemptId,
+    total,
+    correctCount,
+    totalQuestions,
+    misconceptions,
+    completedAt: Date.now(),
   };
 }
 
-export function aggregateProgress(scores: CaseScore[]) {
-  if (scores.length === 0) return { average: 0, count: 0 };
-  const avg = scores.reduce((sum, s) => sum + s.total, 0) / scores.length;
-  return { average: Math.round(avg * 100) / 100, count: scores.length };
+export function latestAndBest(attempts: AttemptScore[]): {
+  latest: AttemptScore | null;
+  best: AttemptScore | null;
+} {
+  if (attempts.length === 0) return { latest: null, best: null };
+  const sorted = [...attempts].sort((a, b) => a.completedAt - b.completedAt);
+  const latest = sorted[sorted.length - 1];
+  const best = attempts.reduce((b, a) => (a.total > b.total ? a : b));
+  return { latest, best };
 }

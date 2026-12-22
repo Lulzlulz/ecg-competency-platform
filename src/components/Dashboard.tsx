@@ -1,34 +1,41 @@
 import { useEffect, useState } from "react";
-import { getAllScores } from "../storage/progressStore";
-import { CaseScore, aggregateProgress } from "../engine/CompetencyEngine";
+import { getAllAttempts } from "../storage/progressStore";
+import { AttemptScore, latestAndBest } from "../engine/CompetencyEngine";
 
 export default function Dashboard() {
-  const [scores, setScores] = useState<CaseScore[]>([]);
+  const [attempts, setAttempts] = useState<AttemptScore[]>([]);
 
   useEffect(() => {
-    getAllScores().then(setScores);
+    getAllAttempts().then(setAttempts);
   }, []);
 
-  const agg = aggregateProgress(scores);
+  const byCase = new Map<string, AttemptScore[]>();
+  for (const a of attempts) {
+    const list = byCase.get(a.caseId) ?? [];
+    list.push(a);
+    byCase.set(a.caseId, list);
+  }
 
   return (
     <div style={{ maxWidth: 600, margin: "0 auto", padding: 16, fontFamily: "system-ui" }}>
       <h2>Your Progress</h2>
-      <p>Cases completed: {agg.count}</p>
-      <p>Average score: {(agg.average * 100).toFixed(0)}%</p>
       <p style={{ fontSize: 12, color: "#666" }}>
         Scores are experimental educational metrics only. They have not been validated as measures of real-world clinical competence.
       </p>
-      {scores.length > 0 && (
-        <ul>
-          {scores.map((s) => (
-            <li key={s.caseId}>
-              {s.caseId}: {(s.total * 100).toFixed(0)}%
-              {s.misconceptions.length > 0 && ` (misconceptions: ${s.misconceptions.join(", ")})`}
-            </li>
-          ))}
-        </ul>
-      )}
+
+      {attempts.length === 0 && <p>No completed attempts yet.</p>}
+
+      {[...byCase.entries()].map(([caseId, list]) => {
+        const { latest, best } = latestAndBest(list);
+        return (
+          <div key={caseId} style={{ marginTop: 16, padding: 12, background: "#fff", borderRadius: 8 }}>
+            <strong>Case 1</strong>
+            <p>Attempts: {list.length}</p>
+            <p>Latest: {latest ? `${Math.round(latest.total * 100)}%` : "\u2014"}</p>
+            <p>Best: {best ? `${Math.round(best.total * 100)}%` : "\u2014"}</p>
+          </div>
+        );
+      })}
     </div>
   );
 }
