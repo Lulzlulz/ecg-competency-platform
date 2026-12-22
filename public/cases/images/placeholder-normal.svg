@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300">
+  <rect width="800" height="300" fill="#f4efe6"/>
+  <text x="400" y="40" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#0c1726">Educational Schematic – Not a Real Patient ECG</text>
+  <text x="400" y="70" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#1f8f80">Replace with properly licensed source image (e.g. PTB-XL) before use</text>
+  <polyline points="50,180 100,180 120,140 140,200 160,160 200,180 400,180 420,140 440,200 460,160 500,180 750,180" fill="none" stroke="#0c1726" stroke-width="2"/>
+  <text x="400" y="260" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#555">Lead II schematic – Normal sinus rhythm demonstration</text>
+</svg>
